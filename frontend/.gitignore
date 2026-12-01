@@ -13,8 +13,14 @@
 # testing
 /coverage
 
+# end-to-end (Playwright): signed-in states, reports and traces
+/e2e/.auth/
+/test-results/
+/playwright-report/
+
 # next.js
 /.next/
+/.next-e2e/
 /out/
 
 # production

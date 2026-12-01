@@ -82,3 +82,15 @@ test("the active page is marked in the menu", () => {
     "page",
   );
 });
+
+test("the profile menu answers to the name it shows (WCAG 2.5.3, CHANGE F)", () => {
+  const me = makeMe();
+  signedIn(me);
+  renderWithClient(<AppShell me={me}>page</AppShell>);
+  const button = screen.getByRole("button", { name: /Profile menu/ });
+  // Voice control users say what they see: the visible name must be in the label.
+  expect(button).toHaveAccessibleName(
+    expect.stringContaining(me.user.full_name),
+  );
+  expect(button).not.toHaveAttribute("aria-label");
+});

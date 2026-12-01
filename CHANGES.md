@@ -375,3 +375,37 @@ These seven changes were made during Phase 4 (2026-10-11 to 2026-10-12). Chidimm
 - Why: the super admin reaches every school's settings and billing; a stolen password alone should not be enough. The Phase 10 gate expects it.
 - What changes: SPEC v0.5.7 (F02 rule 11a, AC02.12, AC02.13); D-183; migration 30; `pyotp` 2.10.0 and `cryptography` 50.0.2 (pinned); `TOTP_ENCRYPTION_KEY`; `/auth/two-factor/*`; the platform login waits for the code; the set-up, code, recovery and profile screens; `reset-super-admin` and the demo seed; read rights on `users` become a column list.
 - Proof: `test_two_factor.py` (17), seed command tests, deliberate breaks, frontend `two-factor.test.tsx` (6).
+
+### CHANGE: Playwright end-to-end tests in CI, not yet required (Chidimma `1A, 2A, 3A`, 2026-11-20)
+- Before: five CI checks; no browser tests (Phase 8 left breakpoints and themes to Phase 9).
+- What changes: a sixth job, **End-to-end (Playwright)**, on every push and PR, **not** a required check until it has run reliably for a few PRs, and not needed by the staging deploy. Its own throwaway Postgres; the app's roles get CI-only logins; a random `TOTP_ENCRYPTION_KEY` per run. `next.config.ts` reads an optional `NEXT_DIST_DIR` so the tests' `next dev` runs beside yours (`.next-e2e`, git-ignored). New `backend/app/cli/e2e.py` (rebuild and seed `schoolflow_e2e`, never your demo database; `E2E_REUSE=1` locally keeps a seeded one). `@playwright/test` 1.65.0 and `@axe-core/playwright` 4.14.0, pinned.
+- Proof: the e2e run itself; it found CHANGE E.
+
+### CHANGE E: One authenticator secret, even when set-up runs twice (Chidimma `ok`, 2026-11-30)
+- Before: `auth_totp_start()` (migration 30) replaced an unconfirmed secret, so two set-up requests close together (React runs effects twice in development; a double click or slow network can do it in production) left the page and the database with different secrets, and the first code never matched. Found by the Phase 9 sign-in test.
+- What changes: migration 31 (`auth_totp_start()` stores a secret only when none is stored; the service reads the secret that won); the set-up screen sends one request even when its effect runs twice.
+- Proof: `test_two_set_ups_at_once_keep_one_secret`, the strict-mode test in `two-factor.test.tsx`, a deliberate break of each, and the e2e sign-in.
+
+### CHANGE F: The profile menu answers to the name it shows (Chidimma `ok`, 2026-11-30)
+- Before: the profile menu button showed the person's name and role on tablet and desktop, but its accessible name was only "Profile menu" (`aria-label`), so voice control users saying "click Ngozi Okeke" reached nothing. Axe rated it serious (WCAG 2.5.3, Label in Name) on every signed-in page of the Phase 9 sweep.
+- What changes: `app-shell.tsx` drops the `aria-label` and adds "Profile menu" as screen-reader-only text after the visible name. No visual change, no new labels.
+- Proof: a shell test (red before, green after) that the button's name holds the visible name and "Profile menu", and the desktop-light sweep.
+
+### CHANGE G: End-to-end tests run a production build (Chidimma chose "Production build", 2026-11-30)
+- Before: Playwright ran `next dev` (Turbopack). On this laptop it crashed with an internal Turbopack error in three long runs, once from a clean cache, and pages compiled slowly on first visit. `next.config.ts` turned the `/api` proxy on only in development.
+- What changes: Playwright runs `bun run build && bun run start --port 3100` into `.next-e2e`. `devRewrites()` also sends `/api` to `E2E_API_URL` when that variable is set at build time (only the e2e set-up sets it; never on Vercel, where `vercel.json` routes `/api`). Without it, a production build still has no proxy.
+- Also (new on this branch, no CHANGE needed): the e2e API keeps idle connections for 75 seconds (`--timeout-keep-alive 75`). The guess behind it (uvicorn's 5-second keep-alive racing the proxy) turned out wrong: the "socket hang up" errors were the proxy's 30-second limit (CHANGE H). It is harmless and stays.
+- Proof: `local-and-gaps.test.tsx` (red before, green after; the production build with no variable still gets no proxy) and the desktop-light sweep.
+
+### CHANGE H: The end-to-end build waits longer for the API (Chidimma chose "Longer wait, e2e only", 2026-12-01)
+- Before: the Next.js `/api` proxy gives up after 30 seconds (Next.js 16.4.5, `proxy-request.js`). During the sweep this laptop runs the browser, Next.js, the API and Docker at once and every request is 20 to 40 times slower (`/auth/me` 8.8 s instead of 0.2 s), so My class (31 s under load) and a few others failed with "socket hang up".
+- Measured first: My class takes 0.4 to 1.7 seconds on a quiet laptop, the database logged no statement over 1 second, and its query count does not grow with the class (27 and 24 queries for 2 or 8 pupils; `test_form_class_queries.py` keeps it that way). Nothing to fix in the route.
+- What changes: `next.config.ts` sets `experimental.proxyTimeout` to 2 minutes only when `E2E_API_URL` is set (the e2e build); everywhere else it stays undefined, so Next.js keeps its default.
+- Proof: `local-and-gaps.test.tsx` (red before, green after, including the default kept without the variable) and the desktop-light sweep.
+
+### CHANGE: Refresh cross-spawn for a critical advisory (Chidimma chose "Update now", 2026-12-01)
+- Before: `frontend/bun.lock` held cross-spawn 7.0.6, through ESLint only (a development tool, never shipped).
+- Why it must change: GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning batch files, fixed in 7.1.0, published 2026-12-01). CI's `bun audit` failed on PR #73. ESLint runs on this Windows machine, where the bug applies.
+- Exception to the two-week rule: 7.1.0 came out on 2026-11-28; a critical security fix goes in now, as with Next.js before.
+- What changes: `bun audit fix` moved cross-spawn to 7.1.0 inside the range ESLint allows; only one line of `bun.lock` changes.
+- Proof: `bun run audit` finds no vulnerabilities (with the documented D-130 ignore); `bun run lint` runs; the required checks in CI.

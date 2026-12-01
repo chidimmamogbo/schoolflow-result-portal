@@ -36,7 +36,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import SignedIn
+from app.core.dependencies import SignedIn, found
 from app.core.errors import ProblemError, problem_response
 from app.core.security import new_token, token_hash
 from app.src.auth import services as auth
@@ -192,8 +192,11 @@ def start_setup(signed_in: SignedIn, session: Session, cipher: Cipher) -> SetUp:
     if confirmed:
         raise ALREADY_ON
     if sealed is None:
-        secret = pyotp.random_base32()
-        session.execute(text("select auth_totp_start(:s)"), {"s": cipher.seal(secret)})
+        fresh = pyotp.random_base32()
+        stored = session.scalar(text("select auth_totp_start(:s)"), {"s": cipher.seal(fresh)})
+        # Two set-up requests at once: the one stored first wins, and both show it
+        # (CHANGE E, migration 31).
+        secret = fresh if stored else cipher.open(found(state(session)[0]))
     else:
         secret = cipher.open(sealed)
     totp = pyotp.TOTP(secret, interval=STEP_SECONDS)

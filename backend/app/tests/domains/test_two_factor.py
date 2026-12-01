@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.cli.super_admin import reset_super_admin
 from app.core.config import Settings
 from app.core.security import SESSION_COOKIE
+from app.db.session import use_context
 from app.src.two_factor.router import get_clock, get_totp_cipher
 from app.src.two_factor.services import NOT_SET_UP, Cipher
 from app.tests.auth_support import (
@@ -326,3 +327,25 @@ def test_the_key_must_be_32_bytes_of_base64(key: str) -> None:
                 "totp_encryption_key": key,
             }
         )
+
+
+def test_two_set_ups_at_once_keep_one_secret(
+    app: FastAPI, db_session: Session, owner: uuid.UUID
+) -> None:
+    """CHANGE E: the secret stored first wins; a second start never replaces it."""
+    client, _ = password_step(app)
+    _, shown = post(client, "/auth/two-factor/setup")
+    # What a second, simultaneous request does after the first one stored its secret.
+    use_context(db_session, user_id=owner)
+    replaced = db_session.scalar(
+        text("select auth_totp_start(:s)"), {"s": TEST_CIPHER.seal("JBSWY3DPEHPK3PXP")}
+    )
+    assert replaced is False
+    use_context(db_session)
+    sealed = db_session.scalar(text("select totp_secret from users where id = :u"), {"u": owner})
+    assert TEST_CIPHER.open(bytes(sealed)) == shown["secret"]
+    # So the code from the page works.
+    status, _ = post(
+        client, "/auth/two-factor/setup/confirm", {"code": pyotp.TOTP(shown["secret"]).at(NOW)}
+    )
+    assert status == 200

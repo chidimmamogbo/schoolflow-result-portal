@@ -5,7 +5,7 @@
 // QR code, type the first code, save ten recovery codes. Later: a code from the
 // app, or one recovery code. The server keeps the session "half signed in"
 // until then and refuses everything else.
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { useFinishLogin } from "@/components/auth/finish-login";
 import { Button } from "@/components/ui/button";
@@ -122,9 +122,16 @@ function SetUpStep() {
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
 
+  // One request only, even when React runs this effect twice in development
+  // (CHANGE E): the server keeps the first secret, and so does the page.
+  const request = useRef<Promise<{ secret: string; qr_svg: string }> | null>(
+    null,
+  );
+
   useEffect(() => {
     let live = true;
-    ok(api.POST("/api/v1/auth/two-factor/setup"))
+    request.current ??= ok(api.POST("/api/v1/auth/two-factor/setup"));
+    request.current
       .then((answer) => live && setShown(answer))
       .catch((failure: unknown) => live && setLoadError(problemText(failure)));
     return () => {

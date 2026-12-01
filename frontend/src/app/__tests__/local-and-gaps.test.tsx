@@ -13,7 +13,7 @@ import ClassPage from "@/app/school/setup/classes/[id]/page";
 import { renderWithClient } from "@/test/helpers";
 import { navigation, server } from "@/test/setup";
 import { CLASSES, PUPILS, schoolApi } from "@/test/school-fixtures";
-import { devRewrites } from "../../../next.config";
+import { devRewrites, e2eProxyTimeout } from "../../../next.config";
 
 test("only development sends /api to the local backend", async () => {
   expect(await devRewrites("development")).toEqual([
@@ -21,6 +21,20 @@ test("only development sends /api to the local backend", async () => {
   ]);
   expect(await devRewrites("production")).toEqual([]);
   expect(await devRewrites(undefined)).toEqual([]);
+  expect(await devRewrites("production", "")).toEqual([]);
+});
+
+test("an end-to-end build sends /api to the test API only when told to (CHANGE G)", async () => {
+  expect(await devRewrites("production", "http://127.0.0.1:8001")).toEqual([
+    { source: "/api/:path*", destination: "http://127.0.0.1:8001/api/:path*" },
+  ]);
+});
+
+test("only an end-to-end build waits longer for the API (CHANGE H)", () => {
+  // Next.js's own 30 seconds everywhere else (undefined keeps its default).
+  expect(e2eProxyTimeout(undefined)).toBeUndefined();
+  expect(e2eProxyTimeout("")).toBeUndefined();
+  expect(e2eProxyTimeout("http://127.0.0.1:8001")).toBe(120_000);
 });
 
 test("the Emails page lists statuses without content", async () => {
