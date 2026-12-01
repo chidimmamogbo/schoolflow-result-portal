@@ -7,6 +7,7 @@ import "@/test/setup";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { StrictMode } from "react";
 import { expect, test } from "vitest";
 
 import ProfilePage from "@/app/profile/page";
@@ -206,4 +207,26 @@ test("other people's profile pages have no two-factor section", async () => {
   expect(
     screen.queryByRole("heading", { name: "Two-factor login" }),
   ).not.toBeInTheDocument();
+});
+
+test("the set-up screen asks for its secret once, even in strict mode", async () => {
+  passwordStep("setup");
+  let asked = 0;
+  server.use(
+    http.post("*/api/v1/auth/two-factor/setup", () => {
+      asked += 1;
+      return HttpResponse.json({
+        secret: "JBSWY3DPEHPK3PXP",
+        qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
+      });
+    }),
+  );
+  renderWithClient(
+    <StrictMode>
+      <PlatformLoginForm />
+    </StrictMode>,
+  );
+  await typePassword();
+  expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeInTheDocument();
+  expect(asked).toBe(1);
 });
