@@ -402,3 +402,10 @@ These seven changes were made during Phase 4 (2026-10-11 to 2026-10-12). Chidimm
 - Measured first: My class takes 0.4 to 1.7 seconds on a quiet laptop, the database logged no statement over 1 second, and its query count does not grow with the class (27 and 24 queries for 2 or 8 pupils; `test_form_class_queries.py` keeps it that way). Nothing to fix in the route.
 - What changes: `next.config.ts` sets `experimental.proxyTimeout` to 2 minutes only when `E2E_API_URL` is set (the e2e build); everywhere else it stays undefined, so Next.js keeps its default.
 - Proof: `local-and-gaps.test.tsx` (red before, green after, including the default kept without the variable) and the desktop-light sweep.
+
+### CHANGE: Refresh cross-spawn for a critical advisory (Chidimma chose "Update now", 2026-12-01)
+- Before: `frontend/bun.lock` held cross-spawn 7.0.6, through ESLint only (a development tool, never shipped).
+- Why it must change: GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning batch files, fixed in 7.1.0, published 2026-12-01). CI's `bun audit` failed on PR #73. ESLint runs on this Windows machine, where the bug applies.
+- Exception to the two-week rule: 7.1.0 came out on 2026-11-28; a critical security fix goes in now, as with Next.js before.
+- What changes: `bun audit fix` moved cross-spawn to 7.1.0 inside the range ESLint allows; only one line of `bun.lock` changes.
+- Proof: `bun run audit` finds no vulnerabilities (with the documented D-130 ignore); `bun run lint` runs; the required checks in CI.

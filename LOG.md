@@ -40,8 +40,10 @@ Entry template:
 - Desktop-light sweep: **69 of 69 passed** in 21 minutes, no flaky tests.
 - gitleaks blocked the commit over the fixed, fictional e2e seed password. Chidimma chose a random password per fresh database, saved in the git-ignored `frontend/e2e/.auth/`.
 
+- PR #73 CI (2026-12-01): backend, image, repo checks and gitleaks passed; Frontend failed on a new critical cross-spawn advisory (refreshed to 7.1.0, Chidimma chose "Update now"). The e2e job ran all six looks: 361 passed, 23 failed: dark-mode colour contrast (19: every super admin page in desktop dark, and the teacher, parent and school detail pages in dark) and the teacher's Open button on phone and tablet (4). Chidimma chose to merge 9a and fix these first in 9c.
+
 ### Next step
-- Commit, push, open the 9a PR, watch CI, stop for `merge`; then 9b.
+- Watch PR #73's checks after the cross-spawn fix, stop for `merge`. Then 9c's first items (contrast, the Open button), then 9b.
 
 ---
 
