@@ -215,11 +215,9 @@ function ProfileMenu({ me }: { me: Me }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button
-          variant="ghost"
-          aria-label="Profile menu"
-          className="gap-2 px-2"
-        >
+        {/* No aria-label: the name comes from the visible text plus "Profile
+            menu", so voice control users can say what they see (WCAG 2.5.3). */}
+        <Button variant="ghost" className="gap-2 px-2">
           <span
             aria-hidden="true"
             className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary"
@@ -233,7 +231,8 @@ function ProfileMenu({ me }: { me: Me }) {
           <span className="hidden flex-col items-start leading-tight md:flex">
             <span className="text-sm">{me.user.full_name}</span>
             <span className="text-xs text-muted">{roleLabel(me)}</span>
-          </span>
+          </span>{" "}
+          <span className="sr-only">Profile menu</span>
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
