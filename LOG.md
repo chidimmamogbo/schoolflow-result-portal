@@ -17,6 +17,34 @@ Entry template:
 
 ---
 
+## 2026-11-20 to 2026-11-30 (Session 5, continued): Phase 9a, Playwright and the page sweep
+
+### What we did
+- Chidimma said `merge` (PR #72) and set up two-factor locally, then chose `1A, 2A, 3A` for Phase 9 (CI job not yet required; full flow at two looks, sweep at six; separate `schoolflow_e2e`).
+- Built `app.cli.e2e`, `playwright.config.ts`, `e2e/support.ts`, `e2e/sign-in.e2e.ts`, `e2e/sweep.e2e.ts` and the CI job.
+- The first runs: all six roles signed in and every public page passed the scroll and accessibility checks.
+
+### Issues and fixes
+- Next.js 16 refuses a second `next dev` in one folder: the tests build into `.next-e2e`.
+- First page compiles are slow here: longer timeouts.
+- The rebuild and seed took 28 minutes locally: `E2E_REUSE=1` keeps a seeded database.
+- The laptop slept mid-run (one test showed 3 hours).
+- **Found a real bug:** two simultaneous two-factor set-up requests stored different secrets. CHANGE E (Chidimma `ok`): migration 31 and one request from the set-up screen.
+
+- First full desktop-light run: 45 failed. 35 were one real problem, the profile menu's accessible name (CHANGE F, Chidimma `ok`); the rest were dev-server trouble and test mistakes (setup's Classes tab, the teacher's Open button, the super admin's 1-hour idle limit).
+- Dropped connections: first blamed on uvicorn's 5-second keep-alive (changed to 75, harmless); the real cause was the Next.js proxy's 30-second limit on a fully loaded laptop (CHANGE H).
+- Turbopack's dev server crashed three times (once from a clean cache): Chidimma chose a production build for e2e (CHANGE G).
+- The production-build run finished after the pause: 66 passed, 2 failed (`parent › /parent first item`, `owner › /platform/schools first item`).
+- 2026-12-01: the parent's links carry `?school=`, so the test's pattern was wrong (fixed, and the report page added); the report card frame forbids scripts, so axe waited until the timeout (the sweep skips it; own check in 9c); one retry everywhere.
+- My class failed at 31 seconds under load. Measured (Chidimma chose "Measure, then fix"): 0.4 to 1.7 s on a quiet laptop, no slow statements, the same 27 and 24 queries for 2 or 8 pupils (`test_form_class_queries.py`). No route change; CHANGE H gives the e2e build a 2-minute proxy wait (Chidimma chose "Longer wait, e2e only").
+- Desktop-light sweep: **69 of 69 passed** in 21 minutes, no flaky tests.
+- gitleaks blocked the commit over the fixed, fictional e2e seed password. Chidimma chose a random password per fresh database, saved in the git-ignored `frontend/e2e/.auth/`.
+
+### Next step
+- Commit, push, open the 9a PR, watch CI, stop for `merge`; then 9b.
+
+---
+
 ## 2026-11-20 (Session 5, continued): CHANGE D, super admin two-factor login
 
 ### What we did

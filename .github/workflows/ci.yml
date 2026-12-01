@@ -154,6 +154,75 @@ jobs:
       - run: bun run build
       - run: bun run audit # ignores one unpatched dev-only advisory, see D-130
 
+  # Phase 9 (D-184): the real app against a fresh, seeded database, every page at
+  # phone, tablet and desktop sizes in light and dark, with axe. Not a required
+  # check until it has run reliably for a few PRs (Chidimma, 1A).
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17.11-trixie
+        env:
+          POSTGRES_USER: schoolflow_owner
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: schoolflow_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U schoolflow_owner -d schoolflow_e2e"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    # Throwaway values for this job only; nothing here is a real secret.
+    env:
+      CI: "true"
+      APP_ENV: local
+      APP_BASE_URL: http://localhost:3100
+      APP_SECRET_KEY: ci-only-not-a-secret-ci-only-not-a-secret
+      DATABASE_URL: postgresql+psycopg://app_user:ci_only@localhost:5432/schoolflow_e2e
+      DATABASE_URL_PLATFORM: postgresql+psycopg://app_platform:ci_only@localhost:5432/schoolflow_e2e
+      DATABASE_URL_SENDER: postgresql+psycopg://app_sender:ci_only@localhost:5432/schoolflow_e2e
+      DATABASE_URL_VERIFIER: postgresql+psycopg://app_verifier:ci_only@localhost:5432/schoolflow_e2e
+      DATABASE_URL_MIGRATIONS: postgresql+psycopg://schoolflow_owner:ci_only@localhost:5432/schoolflow_e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: 0.12.16
+          working-directory: backend
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: frontend/package.json
+      - run: uv sync --locked
+        working-directory: backend
+      - run: bun install --frozen-lockfile
+        working-directory: frontend
+      # A random key made here, so no key-shaped text lives in git (D-183).
+      - name: Two-factor key for this run only
+        run: echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" >> "$GITHUB_ENV"
+      # Migration 2 makes the app's database roles; this job gives them logins.
+      - run: uv run alembic upgrade head
+        working-directory: backend
+      - name: Logins for the app's database roles (this job only)
+        env:
+          PGPASSWORD: ci_only
+        run: |
+          for role in app_user app_platform app_sender app_verifier; do
+            psql -h localhost -U schoolflow_owner -d schoolflow_e2e -c "alter role $role login password 'ci_only'"
+          done
+      - run: bunx playwright install --with-deps chromium
+        working-directory: frontend
+      # Starts the API (rebuild, seed, serve on :8001) and the frontend (:3100) itself.
+      - run: bun run e2e
+        working-directory: frontend
+
   # Deploys only after every check above has passed, and only for pushes to the
   # staging branch (D-123). Vercel builds from the uploaded source (the same build
   # as its Git integration), then the deployment gets the staging address.

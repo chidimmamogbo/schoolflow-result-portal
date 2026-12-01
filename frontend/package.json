@@ -16,7 +16,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "audit": "bun audit --audit-level=high --ignore=GHSA-fc5q-39xc-vjpf"
+    "audit": "bun audit --audit-level=high --ignore=GHSA-fc5q-39xc-vjpf",
+    "e2e": "playwright test",
+    "e2e:install": "playwright install --with-deps chromium webkit"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
@@ -36,6 +38,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.0",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
