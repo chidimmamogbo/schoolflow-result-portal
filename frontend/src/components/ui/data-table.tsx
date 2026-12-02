@@ -36,7 +36,13 @@ export function DataTable<T>({
   if (rows.length === 0) return <EmptyState title={empty} body={emptyBody} />;
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
+      {/* A focusable, named region: a keyboard can scroll a wide table. */}
+      <div
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+        className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block"
+      >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="bg-surface-2">

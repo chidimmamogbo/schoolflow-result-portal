@@ -409,3 +409,13 @@ These seven changes were made during Phase 4 (2026-10-11 to 2026-10-12). Chidimm
 - Exception to the two-week rule: 7.1.0 came out on 2026-11-28; a critical security fix goes in now, as with Next.js before.
 - What changes: `bun audit fix` moved cross-spawn to 7.1.0 inside the range ESLint allows; only one line of `bun.lock` changes.
 - Proof: `bun run audit` finds no vulnerabilities (with the documented D-130 ignore); `bun run lint` runs; the required checks in CI.
+
+### CHANGE I: Dark-mode contrast and keyboard reach for scrolling tables (Chidimma: "ok", 2026-12-02)
+- Before: CI's e2e job (PR #73) found 19 dark-mode contrast failures. The platform logo square ("SF") set white letters on dark mode's primary blue (3.08:1), and the danger fill (destructive buttons, the unread count) set white on dark mode's red (2.77:1); both need 4.5:1. axe also found that a table wider than its box could not be scrolled with a keyboard (scrollable-region-focusable).
+- What changes:
+  1. Without a school colour, the logo square is `bg-primary text-on-primary` (deep navy on blue in dark, 6.06:1), as the design README asks of a primary fill.
+  2. A new design token `--on-danger` (white in light, 5.74:1; `#0b1220` in dark, 6.77:1), added to `design/design-system/tokens.css` and `tokens.json` (whose danger note already said "bg label in dark") and to the app; the danger button and the unread count use it. Light mode looks the same.
+  3. The scroll box of `DataTable` and of the score grid is a region named by the table's caption, with `tabIndex={0}`; the global 2px focus ring shows when it is focused. No new label; nothing changes until someone tabs to it.
+- Not a CHANGE: the 4 phone and tablet failures were the sweep pressing "Open menu" for "Open"; the sweep now matches the exact name and names each failing element with axe's reason.
+- Still open: a school's own colour keeps white letters (shell logo, login page). A light school colour would fail; the demo colours pass. To look at in Phase 10 or when a school saves its colour.
+- Proof: four new tests, red before and green after (`ui.test.tsx`: the region, the danger label; `shell.test.tsx`: logo and count; `results.test.tsx`: the score grid region), then the dark, phone and tablet sweeps.

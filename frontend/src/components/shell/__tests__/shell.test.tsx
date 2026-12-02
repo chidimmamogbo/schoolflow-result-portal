@@ -72,6 +72,21 @@ test("the sidebar collapse is remembered and the bell says how many are unread",
   ).toBeInTheDocument();
 });
 
+test("the platform logo and the unread count are readable in both themes", () => {
+  // The super admin has no school, so the logo square uses the primary colour.
+  const me = makeMe({ school: null, is_super_admin: true });
+  signedIn(me);
+  renderWithClient(<AppShell me={me}>page</AppShell>);
+  // CHANGE I: on-primary and on-danger, never fixed white (3.1:1 and 2.8:1
+  // in dark mode).
+  const logo = screen.getByText("SF");
+  expect(logo).toHaveClass("text-on-primary");
+  expect(logo).not.toHaveClass("text-white");
+  const count = screen.getByText("3");
+  expect(count).toHaveClass("text-on-danger");
+  expect(count).not.toHaveClass("text-white");
+});
+
 test("the active page is marked in the menu", () => {
   const me = makeMe();
   signedIn(me);

@@ -81,6 +81,17 @@ test("a draft saves the typed scores; Submit waits until nothing is missing", as
   );
 });
 
+test("a wide score grid can be scrolled with the keyboard", async () => {
+  navigation.params = { sheetId: "sh1" };
+  server.use(http.get("*/api/v1/sheets/sh1", () => HttpResponse.json(SHEET)));
+  renderWithClient(<SheetPage />);
+  // CHANGE I: named by the table's caption, and it takes focus.
+  const box = await screen.findByRole("region", {
+    name: "Mathematics, JSS 1A",
+  });
+  expect(box).toHaveAttribute("tabindex", "0");
+});
+
 test("a change to a returned sheet asks for a reason", async () => {
   navigation.params = { sheetId: "sh1" };
   let sent: { reason?: string } | undefined;

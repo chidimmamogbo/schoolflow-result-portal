@@ -15,7 +15,7 @@ export const buttonVariants = cva(
         secondary:
           "border border-border-strong bg-surface text-text hover:bg-surface-2",
         ghost: "text-text hover:bg-surface-2",
-        danger: "bg-danger text-white hover:opacity-90",
+        danger: "bg-danger text-on-danger hover:opacity-90",
         link: "min-h-0 px-0 text-primary underline-offset-4 hover:underline",
       },
       size: { md: "", sm: "min-h-9 px-3", icon: "size-11 px-0" },
