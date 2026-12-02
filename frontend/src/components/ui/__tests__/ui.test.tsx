@@ -6,6 +6,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
+import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { ReasonDialog } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -39,6 +40,31 @@ test("a table shows rows as a table and as phone cards", () => {
   expect(screen.getByRole("table", { name: "Scores" })).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Scores" })).toBeInTheDocument();
   expect(screen.getAllByText("Chukwuemeka Obi")).toHaveLength(2);
+});
+
+test("a table wider than its box can be scrolled with the keyboard", () => {
+  const rows: Row[] = [{ id: "1", name: "Chukwuemeka Obi", total: 78 }];
+  render(
+    <DataTable
+      rows={rows}
+      rowKey={(r) => r.id}
+      caption="Scores"
+      empty="No scores yet."
+      columns={[{ key: "name", header: "Student", cell: (r) => r.name }]}
+    />,
+  );
+  // CHANGE I: a named region that takes focus, so arrow keys scroll it.
+  const box = screen.getByRole("region", { name: "Scores" });
+  expect(box).toHaveAttribute("tabindex", "0");
+  expect(box).toContainElement(screen.getByRole("table", { name: "Scores" }));
+});
+
+test("a danger button's label is readable in both themes", () => {
+  render(<Button variant="danger">Revoke</Button>);
+  const button = screen.getByRole("button", { name: "Revoke" });
+  // CHANGE I: on-danger is white in light and deep navy in dark.
+  expect(button).toHaveClass("text-on-danger");
+  expect(button).not.toHaveClass("text-white");
 });
 
 test("an empty table shows its empty message", () => {

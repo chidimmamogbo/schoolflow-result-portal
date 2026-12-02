@@ -17,6 +17,26 @@ Entry template:
 
 ---
 
+## 2026-12-01 to 2026-12-02 (Session 5, continued): Phase 9c first items, CHANGE I
+
+### What we did
+- Chidimma said `merge` (PR #73, Phase 9a). Started 9c on `fix/e2e-looks` with CI's 23 failures.
+- The sweep now names each failing element and axe's reason (the two colours and the ratio for contrast), so a CI log is enough.
+- CHANGE I (Chidimma `ok`, 2026-12-02): the platform logo uses `text-on-primary` without a school colour; a new design token `--on-danger` (white in light, `#0b1220` in dark) for the danger button and the unread count, added to the design system too; the scroll boxes of `DataTable` and the score grid are named regions that take focus. Four tests, red then green.
+
+### Issues and fixes
+- Dark contrast (19): white on dark mode's primary (3.08:1) and on its danger red (2.77:1). Fixed by CHANGE I.
+- The 4 phone and tablet failures were the sweep pressing "Open menu" for "Open": the sweep now matches the exact name.
+- axe also found tables wider than their box that a keyboard could not scroll: fixed by CHANGE I.
+- `shell.test.tsx`'s first test ("not signed in") sometimes needs more than `waitFor`'s 1 second on a cold, busy worker; it passes alone and in the full run (97 of 97). Left as it is.
+- Desktop-dark and phone-dark sweeps: 130 passed, 2 passed on retry (a slow sign-in and a slow page load, no accessibility finding).
+- Still open: a school's own colour keeps white letters (shell logo, login page); a light colour would fail. Phase 10, or check it when a school saves its colour.
+
+### Next step
+- Watch the CHANGE I PR's checks (all six looks in CI), stop for `merge`. Then 9b (the 38 demo steps), then the rest of 9c. Staging not yet updated with #73.
+
+---
+
 ## 2026-11-20 to 2026-11-30 (Session 5, continued): Phase 9a, Playwright and the page sweep
 
 ### What we did

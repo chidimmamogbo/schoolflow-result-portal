@@ -127,9 +127,21 @@ async function check(page: Page, path: string) {
     // The card gets its own check in batch 9c.
     .exclude('iframe[title="Report card"]')
     .analyze();
+  // Each finding names its elements and axe's reason (for contrast: the two
+  // colours and the ratio), so a CI log is enough to find the cause.
   const serious = violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => `${v.id} (${v.nodes.length}): ${v.help}`);
+    .map((v) => {
+      const where = v.nodes
+        .map((n) => {
+          const why = [...n.any, ...n.all, ...n.none]
+            .map((c) => c.message)
+            .join("; ");
+          return `    ${n.target.join(" ")}: ${n.html.slice(0, 160)}\n      ${why}`;
+        })
+        .join("\n");
+      return `${v.id} (${v.nodes.length}): ${v.help}\n${where}`;
+    });
   expect(serious, `${path} accessibility`).toEqual([]);
 }
 
@@ -162,7 +174,11 @@ for (const role of Object.keys(PAGES) as Role[]) {
         await page.goto(list);
         if (tab) await page.getByRole("tab", { name: tab }).click();
         if (button) {
-          await page.getByRole("button", { name: button }).first().click();
+          // Exact: on phones and tablets "Open menu" would match "Open" first.
+          await page
+            .getByRole("button", { name: button, exact: true })
+            .first()
+            .click();
           await page.waitForURL(link);
           await check(page, new URL(page.url()).pathname);
           return;

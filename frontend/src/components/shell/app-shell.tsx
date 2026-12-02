@@ -124,12 +124,18 @@ function NavLinks({
 function Brand({ me, collapsed }: { me: Me; collapsed: boolean }) {
   const name = me.school?.name ?? "SchoolFlow Result Portal";
   const initials = me.school?.code ?? "SF";
+  const colour = me.school?.colour;
   return (
     <div className="flex items-center gap-3 px-1 py-2">
+      {/* Without a school colour the square is the primary fill, so its
+          letters take on-primary (white on dark mode's blue is 3.1:1). */}
       <span
         aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
-        style={{ background: me.school?.colour ?? "var(--primary)" }}
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold",
+          colour ? "text-white" : "bg-primary text-on-primary",
+        )}
+        style={colour ? { background: colour } : undefined}
       >
         {initials}
       </span>
@@ -200,7 +206,7 @@ function NoticeBell({ me }: { me: Me }) {
       >
         <Bell aria-hidden="true" />
         {unread ? (
-          <span className="absolute top-1 right-1 min-w-5 rounded-full bg-danger px-1 text-xs font-bold text-white">
+          <span className="absolute top-1 right-1 min-w-5 rounded-full bg-danger px-1 text-xs font-bold text-on-danger">
             {unread}
           </span>
         ) : null}

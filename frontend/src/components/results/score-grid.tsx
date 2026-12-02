@@ -53,7 +53,13 @@ export function ScoreGrid({
         onChange={(e) => setSearch(e.target.value)}
         className="max-w-sm"
       />
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      {/* A focusable, named region: a keyboard can scroll a wide sheet. */}
+      <div
+        role="region"
+        aria-label={`${sheet.subject_name}, ${sheet.class_name}`}
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border border-border bg-surface"
+      >
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{`${sheet.subject_name}, ${sheet.class_name}`}</caption>
           <thead className="bg-surface-2 text-sm">
