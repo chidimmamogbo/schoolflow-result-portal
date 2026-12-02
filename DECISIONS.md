@@ -1012,3 +1012,9 @@ Installed on Chidimma's laptop (checked 2026-10-09): Node 24.21.0, npm 11.19.0, 
 - **CI (1A):** a sixth job on every push, made a required check only after it has run reliably for a few PRs.
 - **Data (3A):** `schoolflow_e2e`, never the demo database.
 - **Steadiness (2026-12-01):** one retry everywhere (a test that passes on retry is reported as flaky, never as passed); the super admin is signed in again when the saved session is over 45 minutes old (1-hour idle limit, D-037); the axe check skips the report card frame (scripts are forbidden in it), which gets its own check in 9c.
+
+### D-185. How the 38-step demo flow runs end to end (2026-12-02; Chidimma chose the three recommended options)
+- **Data:** a second database, `schoolflow_flow_e2e`, holding only the super admin and the price list; the flow builds GMC, BSA and RCS through the real pages in the spec's order. The page sweep keeps its seeded `schoolflow_e2e`.
+- **Emails:** in e2e runs the sender writes each email as a JSON file in the git-ignored `frontend/e2e/.mail/` (`E2E_MAIL_DIR`, CHANGE J); the test follows the link from the file, so links are still minted at send time.
+- **Payments:** in e2e runs a fake gateway (`E2E_FAKE_GATEWAY`, CHANGE K) sends "Pay" straight back to the callback page; the test sends a webhook signed with a random per-run test secret, so the signature check, transaction check, receipt and notice run for real, and a forged webhook must be refused (step 38). The real Paystack test card stays a manual check on staging before the demo (Phase 11).
+- **Safety:** both switches refuse to start the app anywhere but `APP_ENV=local`.

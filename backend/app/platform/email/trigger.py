@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.db.session import make_engine
-from app.platform.email.provider import EmailProvider, ResendProvider
+from app.platform.email.provider import EmailProvider, FolderProvider, ResendProvider
 from app.platform.email.sender import SendReport, send_due
 
 logger = logging.getLogger(__name__)
@@ -85,14 +85,25 @@ def sender_engine(url: str) -> Engine:
 
 
 def runner_for(settings: Settings) -> Runner | None:
-    """The real run, or None until the sender's login and the Resend key are set."""
-    if settings.database_url_sender is None or settings.resend_api_key is None:
+    """The real run, or None until the sender's login and the Resend key are set.
+
+    In an end-to-end run (E2E_MAIL_DIR, local only) emails go to that folder
+    instead, and no Resend key is needed (CHANGE J).
+    """
+    if settings.database_url_sender is None:
+        return None
+    provider: EmailProvider
+    if settings.e2e_mail_dir is not None:
+        provider = FolderProvider(settings.e2e_mail_dir)
+    elif settings.resend_api_key is not None:
+        provider = ResendProvider(settings.resend_api_key.get_secret_value())
+    else:
         return None
     engine = sender_engine(settings.database_url_sender.get_secret_value())
     return partial(
         send_all,
         partial(committed_batch, engine),
-        ResendProvider(settings.resend_api_key.get_secret_value()),
+        provider,
         base_url=str(settings.app_base_url),
         from_domain=settings.email_from_domain,
         daily_limit=settings.email_daily_limit,

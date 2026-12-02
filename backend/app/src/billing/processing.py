@@ -21,6 +21,7 @@ import uuid
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import Engine, text
@@ -29,7 +30,12 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.platform.email import trigger
 from app.platform.email.queue import queue_email
-from app.platform.payments.gateway import GatewayError, PaymentGateway, PaystackGateway
+from app.platform.payments.gateway import (
+    FakeGateway,
+    GatewayError,
+    PaymentGateway,
+    PaystackGateway,
+)
 from app.src.audit.services import write_audit
 from app.src.billing.pricing import subscription_status
 from app.src.billing.utils import field_of, money
@@ -349,10 +355,19 @@ def real_batches() -> Batches | None:
     return batch
 
 
+@lru_cache
+def fake_gateway() -> FakeGateway:
+    """One for the whole process: the callback's check must find what "Pay" started."""
+    return FakeGateway()
+
+
 def real_gateway() -> PaymentGateway | None:
-    key = get_settings().paystack_secret_key
+    settings = get_settings()
+    key = settings.paystack_secret_key
     if key is None or not key.get_secret_value():
         return None
+    if settings.e2e_fake_gateway:  # end-to-end runs only, local only (CHANGE K)
+        return fake_gateway()
     return PaystackGateway(key.get_secret_value())
 
 
