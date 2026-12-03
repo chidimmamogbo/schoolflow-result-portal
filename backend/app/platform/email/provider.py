@@ -121,5 +121,8 @@ class FolderProvider:
         # The time first, so the files sort in the order they were sent.
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
         path = self._folder / f"{stamp}-{message_id}.json"
-        path.write_text(json.dumps(asdict(email) | {"id": message_id}), encoding="utf-8")
+        # Written under another name, then renamed: a reader never sees half an email.
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(asdict(email) | {"id": message_id}), encoding="utf-8")
+        part.replace(path)
         return message_id

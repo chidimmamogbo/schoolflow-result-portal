@@ -63,6 +63,26 @@ def test_the_folder_provider_makes_its_folder(tmp_path: Path) -> None:
     assert len(list(folder.glob("*.json"))) == 1
 
 
+def test_a_reader_only_ever_sees_whole_emails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The test reads the folder while the sender writes: each email is written
+    # under another name first and renamed when whole (a rename is all or nothing).
+    renamed: list[tuple[str, str]] = []
+    real_replace = Path.replace
+
+    def spy(self: Path, target: Path) -> Path:
+        renamed.append((self.suffix, Path(target).suffix))
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", spy)
+
+    FolderProvider(tmp_path).send(email())
+
+    assert renamed == [(".part", ".json")]
+    assert [f.suffix for f in tmp_path.iterdir()] == [".json"]
+
+
 def settings(**changes: object) -> Settings:
     return Settings.model_construct(
         app_base_url="http://localhost:3100", email_from_domain="notify.meritiaa.com",

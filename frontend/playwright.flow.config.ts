@@ -23,6 +23,9 @@ export default defineConfig({
   reporter: CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: "http://localhost:3200",
+    // A click or fill that cannot happen fails in 2 minutes, not at the end
+    // of the 30-minute group (a missing button once waited 29 minutes).
+    actionTimeout: 120_000,
     trace: "retain-on-failure",
     navigationTimeout: 180_000,
     screenshot: "only-on-failure",
