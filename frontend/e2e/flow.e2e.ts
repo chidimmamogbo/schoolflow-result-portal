@@ -164,7 +164,9 @@ test("steps 1 to 3: the super admin creates GMC, BSA and RCS", async ({
   await owner.goto("/platform/schools");
   await looksRight(owner);
   for (const school of [GMC, BSA, RCS]) {
-    await expect(owner.getByText(school.name).first()).toBeVisible();
+    await expect(
+      owner.getByText(school.name).filter({ visible: true }).first(),
+    ).toBeVisible();
   }
 });
 
@@ -238,7 +240,9 @@ async function press(where: Page | Locator, name: string) {
 }
 
 async function saved(page: Page, words: string) {
-  await expect(page.getByText(words).first()).toBeVisible();
+  await expect(
+    page.getByText(words).filter({ visible: true }).first(),
+  ).toBeVisible();
 }
 
 async function tab(page: Page, name: string) {
@@ -263,7 +267,9 @@ test("step 6: the GMC principal activates and adds a vice principal", async ({
     .getByLabel("Login method")
     .selectOption({ label: "Activation email" });
   await head.getByRole("button", { name: "Add school admin" }).click();
-  await expect(head.getByText("Chukwudi Eze").first()).toBeVisible();
+  await expect(
+    head.getByText("Chukwudi Eze").filter({ visible: true }).first(),
+  ).toBeVisible();
   await expect(
     head.getByText("1 of 2 school admin places left."),
   ).toBeVisible();
@@ -396,7 +402,9 @@ test("step 8: GMC registers its teacher, reviewer, pupils and a parent", async (
       .getByLabel("Department", { exact: true })
       .selectOption({ label: department });
     await press(head, "Add subject");
-    await expect(head.getByText(subject).first()).toBeVisible();
+    await expect(
+      head.getByText(subject).filter({ visible: true }).first(),
+    ).toBeVisible();
   }
 
   await tab(head, "Classes");
@@ -450,10 +458,13 @@ test("step 8: GMC registers its teacher, reviewer, pupils and a parent", async (
             ? `Mathematics in ${arm}`
             : `Form teacher of ${arm}`,
         )
+        .filter({ visible: true })
         .first(),
     ).toBeVisible();
   }
-  await expect(head.getByText("Form teacher of JSS 1A").first()).toBeVisible();
+  await expect(
+    head.getByText("Form teacher of JSS 1A").filter({ visible: true }).first(),
+  ).toBeVisible();
 
   // The reviewer (HOD) for Sciences.
   await addStaff(head, "reviewers", "Emeka Nwosu", "emeka.nwosu");
@@ -461,7 +472,9 @@ test("step 8: GMC registers its teacher, reviewer, pupils and a parent", async (
     .getByLabel("Department", { exact: true })
     .selectOption({ label: "Sciences" });
   await head.getByRole("button", { name: "Add scope" }).click();
-  await expect(head.getByText("All of Sciences").first()).toBeVisible();
+  await expect(
+    head.getByText("All of Sciences").filter({ visible: true }).first(),
+  ).toBeVisible();
 
   // JSS 1A by CSV: check the file, then import.
   await head.goto("/school/students/import");
@@ -512,7 +525,9 @@ test("step 8: GMC registers its teacher, reviewer, pupils and a parent", async (
   );
   await looksRight(parent);
   for (const child of ["Chukwuemeka Obi", "Chiamaka Obi"]) {
-    await expect(parent.getByText(child).first()).toBeVisible();
+    await expect(
+      parent.getByText(child).filter({ visible: true }).first(),
+    ).toBeVisible();
   }
 });
 
