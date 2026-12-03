@@ -10,9 +10,10 @@ their modules are built.
 import base64
 import binascii
 from functools import lru_cache
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field, HttpUrl, SecretStr, field_validator
+from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # SQLAlchemy reads the driver from the URL: "+psycopg" means psycopg 3 (D-017).
@@ -77,6 +78,12 @@ class Settings(BaseSettings):
     # URL-safe base64. Without it two-factor login answers 503, so the super admin
     # cannot log in: set it in every environment.
     totp_encryption_key: SecretStr | None = None
+    # End-to-end runs only (CHANGE J and K, D-185); `python -m app.cli.e2e` sets them.
+    # E2E_MAIL_DIR: emails are written there as files instead of sent through Resend.
+    # E2E_FAKE_GATEWAY: payments go through a fake gateway, never Paystack.
+    # Both refuse to start anywhere but local (see `e2e_only_locally`).
+    e2e_mail_dir: Path | None = None
+    e2e_fake_gateway: bool = False
     database_url_migrations: SecretStr | None = None
     test_database_url: SecretStr | None = None
 
@@ -105,6 +112,12 @@ class Settings(BaseSettings):
             # The message names the expected format, never the value itself.
             raise ValueError("must be 32 random bytes as URL-safe base64")
         return value
+
+    @model_validator(mode="after")
+    def e2e_only_locally(self) -> Self:
+        if self.app_env != "local" and (self.e2e_mail_dir is not None or self.e2e_fake_gateway):
+            raise ValueError("E2E_MAIL_DIR and E2E_FAKE_GATEWAY work only on your own machine")
+        return self
 
     @property
     def debug(self) -> bool:

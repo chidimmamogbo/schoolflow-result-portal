@@ -3,6 +3,7 @@
     uv run python -m app.cli.e2e            # rebuild and seed schoolflow_e2e, then serve on :8001
     uv run python -m app.cli.e2e --no-serve # rebuild and seed only
     E2E_REUSE=1 uv run python -m app.cli.e2e # keep an already seeded schoolflow_e2e
+    uv run python -m app.cli.e2e --flow     # the demo flow's own database, served on :8002
 
 Every DATABASE_URL* from your settings is pointed at the database
 `schoolflow_e2e` in the same PostgreSQL server (created the first time), so
@@ -21,6 +22,12 @@ already seeded schoolflow_e2e is kept (when its password file is there): only
 the super admin's two-factor set-up is forgotten, so the sign-in test can set
 it up again.
 
+With --flow (the 38-step demo flow, D-185) it is `schoolflow_flow_e2e`
+instead, always rebuilt, holding only the super admin: the flow builds the
+schools itself. Its API writes emails to `frontend/e2e/.mail/` (CHANGE J) and
+uses the fake payment gateway with a new random test webhook secret, saved
+in `frontend/e2e/.auth/` for the test to sign with (CHANGE K).
+
 Safety: only a database whose name ends in `_e2e`, and only with
 APP_ENV=local (CI sets APP_ENV=local too, on its own throwaway server).
 """
@@ -28,25 +35,55 @@ APP_ENV=local (CI sets APP_ENV=local too, on its own throwaway server).
 import argparse
 import os
 import secrets
+import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import create_engine, text
 
-E2E_DATABASE = "schoolflow_e2e"
-PORT = 8001
-# backend/app/cli/e2e.py -> the repository root -> the tests' git-ignored folder.
-PASSWORD_FILE = Path(__file__).resolve().parents[3] / "frontend/e2e/.auth/seed-password.txt"
+# backend/app/cli/e2e.py -> the repository root -> the tests' git-ignored folders.
+E2E_FOLDER = Path(__file__).resolve().parents[3] / "frontend/e2e"
+AUTH = E2E_FOLDER / ".auth"
+MAIL = E2E_FOLDER / ".mail"
 
 
-def new_seed_password() -> str:
+@dataclass(frozen=True)
+class Target:
+    """One end-to-end database and the API and site that use it."""
+
+    database: str
+    port: int
+    base_url: str  # the frontend Playwright starts for it
+    password_file: Path
+
+
+SWEEP = Target("schoolflow_e2e", 8001, "http://localhost:3100", AUTH / "seed-password.txt")
+FLOW = Target("schoolflow_flow_e2e", 8002, "http://localhost:3200", AUTH / "flow-password.txt")
+WEBHOOK_SECRET_FILE = AUTH / "flow-webhook-secret.txt"
+
+
+def new_seed_password(target: Target = SWEEP) -> str:
     """A fresh password for every demo account in this database (32 characters)."""
     password = secrets.token_urlsafe(24)
-    PASSWORD_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PASSWORD_FILE.write_text(password, encoding="utf-8")
+    target.password_file.parent.mkdir(parents=True, exist_ok=True)
+    target.password_file.write_text(password, encoding="utf-8")
     return password
+
+
+def flow_settings(
+    *, mail_dir: Path = MAIL, secret_file: Path = WEBHOOK_SECRET_FILE
+) -> dict[str, str]:
+    """The flow API's switches (CHANGE J, K): an empty mail folder, the fake
+    gateway, and a new random test webhook secret saved for the test."""
+    shutil.rmtree(mail_dir, ignore_errors=True)
+    mail_dir.mkdir(parents=True, exist_ok=True)
+    key = f"sk_test_{secrets.token_hex(20)}"
+    secret_file.parent.mkdir(parents=True, exist_ok=True)
+    secret_file.write_text(key, encoding="utf-8")
+    return {"E2E_MAIL_DIR": str(mail_dir), "E2E_FAKE_GATEWAY": "1", "PAYSTACK_SECRET_KEY": key}
 
 
 URL_SETTINGS = (
@@ -63,8 +100,8 @@ def with_database(url: str, name: str) -> str:
     return urlunsplit(parts._replace(path=f"/{name}"))
 
 
-def e2e_environment() -> dict[str, str]:
-    """Your settings, with every database URL pointed at schoolflow_e2e."""
+def e2e_environment(target: Target = SWEEP) -> dict[str, str]:
+    """Your settings, with every database URL pointed at the target's database."""
     from app.core.config import get_settings, load_migration_settings
 
     settings = get_settings()
@@ -83,23 +120,23 @@ def e2e_environment() -> dict[str, str]:
     env = dict(os.environ)
     for name, value in values.items():
         if value is not None:
-            env[name] = with_database(value.get_secret_value(), E2E_DATABASE)
-    env["APP_BASE_URL"] = "http://localhost:3100"
+            env[name] = with_database(value.get_secret_value(), target.database)
+    env["APP_BASE_URL"] = target.base_url
     return env
 
 
-def rebuild(env: dict[str, str]) -> None:
-    """Create schoolflow_e2e if needed, then drop and rebuild its tables."""
+def rebuild(env: dict[str, str], target: Target = SWEEP) -> None:
+    """Create the target's database if needed, then drop and rebuild its tables."""
     owner = env["DATABASE_URL_MIGRATIONS"]
     if not urlsplit(owner).path.rstrip("/").endswith("_e2e"):
         raise SystemExit("Refusing: the end-to-end database name must end in _e2e.")
     maintenance = create_engine(with_database(owner, "postgres"), isolation_level="AUTOCOMMIT")
     with maintenance.connect() as connection:
         exists = connection.scalar(
-            text("select 1 from pg_database where datname = :n"), {"n": E2E_DATABASE}
+            text("select 1 from pg_database where datname = :n"), {"n": target.database}
         )
         if not exists:
-            connection.execute(text(f'create database "{E2E_DATABASE}"'))
+            connection.execute(text(f'create database "{target.database}"'))
     maintenance.dispose()
     engine = create_engine(owner)
     with engine.begin() as connection:
@@ -115,7 +152,7 @@ def seeded(env: dict[str, str]) -> bool:
     maintenance = create_engine(with_database(owner, "postgres"), isolation_level="AUTOCOMMIT")
     with maintenance.connect() as connection:
         exists = connection.scalar(
-            text("select 1 from pg_database where datname = :n"), {"n": E2E_DATABASE}
+            text("select 1 from pg_database where datname = :n"), {"n": SWEEP.database}
         )
     maintenance.dispose()
     if not exists:
@@ -150,6 +187,24 @@ def forget_authenticator(env: dict[str, str]) -> None:
     engine.dispose()
 
 
+def create_flow_super_admin(env: dict[str, str]) -> None:
+    """The flow's only account: the super admin, with the flow's own password."""
+    from sqlalchemy.orm import Session
+
+    from app.cli.demo.platform import SUPER_ADMIN
+    from app.cli.super_admin import create_super_admin
+
+    engine = create_engine(env["DATABASE_URL_MIGRATIONS"])
+    try:
+        with Session(engine) as session, session.begin():
+            create_super_admin(
+                session, username=SUPER_ADMIN, full_name="Platform Admin", email=None,
+                password=new_seed_password(FLOW),
+            )  # fmt: skip
+    finally:
+        engine.dispose()
+
+
 def run(command: list[str], env: dict[str, str]) -> None:
     # Fixed module names from this file only, never user input.
     subprocess.run([sys.executable, "-m", *command], env=env, check=True)  # noqa: S603
@@ -158,10 +213,17 @@ def run(command: list[str], env: dict[str, str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(prog="python -m app.cli.e2e")
     top.add_argument("--no-serve", action="store_true", help="Rebuild and seed only.")
+    top.add_argument("--flow", action="store_true", help="The demo flow's database (D-185).")
     args = top.parse_args(argv)
+    if args.flow:
+        env = e2e_environment(FLOW)
+        print(f"Rebuilding {FLOW.database} ...", flush=True)
+        rebuild(env, FLOW)
+        create_flow_super_admin(env)
+        return 0 if args.no_serve else serve(env | flow_settings(), FLOW)
     env = e2e_environment()
     # Without its password file nobody could sign in, so the database is rebuilt.
-    if os.environ.get("E2E_REUSE") == "1" and PASSWORD_FILE.exists() and seeded(env):
+    if os.environ.get("E2E_REUSE") == "1" and SWEEP.password_file.exists() and seeded(env):
         print("Keeping the seeded schoolflow_e2e (E2E_REUSE=1).", flush=True)
         # Any migration added since it was seeded (quick when there is none).
         run(["alembic", "upgrade", "head"], env)
@@ -173,13 +235,17 @@ def main(argv: list[str] | None = None) -> int:
         run(["app.cli.demo"], env | {"SEED_PASSWORD": new_seed_password()})
     if args.no_serve:
         return 0
-    print(f"Serving the API on http://127.0.0.1:{PORT}", flush=True)
+    return serve(env, SWEEP)
+
+
+def serve(env: dict[str, str], target: Target) -> int:
+    print(f"Serving the API on http://127.0.0.1:{target.port}", flush=True)
     # A child process (not exec), so Playwright can stop it on Windows too.
     # Idle connections are kept 75 seconds (uvicorn's default is 5), so the
     # frontend's proxy always lets go first. "socket hang up" errors turned out
     # to be the proxy's 30-second limit instead (CHANGE H); this stays, harmless.
     run(
-        ["uvicorn", "app.main:app", "--port", str(PORT), "--timeout-keep-alive", "75"],
+        ["uvicorn", "app.main:app", "--port", str(target.port), "--timeout-keep-alive", "75"],
         env,
     )
     return 0

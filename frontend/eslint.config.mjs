@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The end-to-end tests' own build folder and reports (Phase 9).
     ".next-e2e/**",
+    ".next-flow/**",
     "test-results/**",
     "playwright-report/**",
   ]),

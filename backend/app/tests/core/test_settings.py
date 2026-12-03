@@ -24,7 +24,13 @@ VALID_ENV = {
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """Start every test from a valid environment; tests then break one value."""
-    for name in (*VALID_ENV, "DATABASE_URL_MIGRATIONS", "TEST_DATABASE_URL"):
+    for name in (
+        *VALID_ENV,
+        "DATABASE_URL_MIGRATIONS",
+        "TEST_DATABASE_URL",
+        "E2E_MAIL_DIR",
+        "E2E_FAKE_GATEWAY",
+    ):
         monkeypatch.delenv(name, raising=False)
     for name, value in VALID_ENV.items():
         monkeypatch.setenv(name, value)
@@ -112,3 +118,36 @@ def test_migrations_refuse_a_missing_or_wrong_url(env: pytest.MonkeyPatch, url: 
 
     with pytest.raises(ValidationError):
         load_migration_settings(env_file=None)
+
+
+# --- CHANGE J and K: the end-to-end switches work only on your own machine --------------
+E2E_SWITCHES = {"E2E_MAIL_DIR": "../frontend/e2e/.mail", "E2E_FAKE_GATEWAY": "1"}
+
+
+@pytest.mark.parametrize("name", E2E_SWITCHES)
+def test_the_e2e_switches_load_locally(env: pytest.MonkeyPatch, name: str) -> None:
+    env.setenv(name, E2E_SWITCHES[name])
+
+    settings = load()
+
+    assert settings.e2e_mail_dir is not None or settings.e2e_fake_gateway
+
+
+@pytest.mark.parametrize("app_env", ["staging", "production"])
+@pytest.mark.parametrize("name", E2E_SWITCHES)
+def test_the_e2e_switches_refuse_to_start_outside_local(
+    env: pytest.MonkeyPatch, app_env: str, name: str
+) -> None:
+    # Emails written to a folder, or a payment nobody made, must never reach a
+    # real school: the app refuses to start instead.
+    env.setenv("APP_ENV", app_env)
+    env.setenv(name, E2E_SWITCHES[name])
+
+    with pytest.raises(ValidationError, match="only on your own machine"):
+        load()
+
+
+def test_the_e2e_switches_are_off_by_default(env: pytest.MonkeyPatch) -> None:
+    settings = load()
+
+    assert (settings.e2e_mail_dir, settings.e2e_fake_gateway) == (None, False)

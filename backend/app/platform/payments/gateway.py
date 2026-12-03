@@ -14,7 +14,7 @@ Paystack API, Accept payments and Webhooks pages, read through Context7 on
 
 from dataclasses import dataclass, field
 from typing import Any, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -128,3 +128,34 @@ class RecordingGateway:
         if isinstance(answer, GatewayError):
             raise answer
         return answer
+
+
+class FakeGateway:
+    """End-to-end runs only (CHANGE K, D-185): no network, no Paystack.
+
+    "Pay" sends the browser straight back to our callback page, as Paystack
+    does after a test card; the check confirms only the amount and reference
+    a payment was started with, so the webhook's signature check, the
+    transaction check, the receipt and the notice all run for real. Settings
+    allow it only on your own machine (E2E_FAKE_GATEWAY).
+    """
+
+    def __init__(self) -> None:
+        self._started: dict[str, int] = {}
+
+    def initialize(self, *, email: str, amount_kobo: int, reference: str, callback_url: str) -> str:
+        self._started[reference] = amount_kobo
+        joiner = "&" if "?" in callback_url else "?"
+        return f"{callback_url}{joiner}{urlencode({'reference': reference, 'trxref': reference})}"
+
+    def verify(self, reference: str) -> Verified:
+        amount = self._started.get(reference)
+        if amount is None:
+            raise GatewayError("The fake gateway never started this payment", temporary=False)
+        return Verified(
+            status="success",
+            amount_kobo=amount,
+            currency="NGN",
+            reference=reference,
+            gateway_id=f"e2e-{reference}",
+        )

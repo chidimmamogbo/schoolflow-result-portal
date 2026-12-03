@@ -3,7 +3,8 @@
 The sender builds an OutgoingEmail and hands it to a provider, which sends
 it and returns the provider's message id, or raises SendError saying
 whether trying again could help. Resend is the real one; RecordingProvider
-keeps the emails in memory for tests and local runs, so nothing is sent.
+keeps the emails in memory for tests and local runs, so nothing is sent;
+FolderProvider writes them to files for the end-to-end tests (CHANGE J).
 
 Resend's API, checked 2026-10-25 (resend.com/docs/api-reference/emails/send-email):
 POST https://api.resend.com/emails with a Bearer key and JSON `from`, `to`
@@ -14,8 +15,12 @@ twice. The answer holds the email's `id`. 400, 401, 403, 409 and 422 mean
 """
 
 import contextlib
+import json
+import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Protocol
 
 import httpx
@@ -98,3 +103,26 @@ class RecordingProvider:
             raise self.failures[self._tries - 1]
         self.sent.append(email)
         return f"msg-{len(self.sent)}"
+
+
+class FolderProvider:
+    """End-to-end runs only (CHANGE J, D-185): each email becomes a JSON file.
+
+    A browser test reads the activation or reset link from the file. Settings
+    allow it only on your own machine (E2E_MAIL_DIR); nothing is sent.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+
+    def send(self, email: OutgoingEmail) -> str:
+        self._folder.mkdir(parents=True, exist_ok=True)
+        message_id = f"e2e-{uuid.uuid4().hex}"
+        # The time first, so the files sort in the order they were sent.
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        path = self._folder / f"{stamp}-{message_id}.json"
+        # Written under another name, then renamed: a reader never sees half an email.
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(asdict(email) | {"id": message_id}), encoding="utf-8")
+        part.replace(path)
+        return message_id

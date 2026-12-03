@@ -419,3 +419,19 @@ These seven changes were made during Phase 4 (2026-10-11 to 2026-10-12). Chidimm
 - Not a CHANGE: the 4 phone and tablet failures were the sweep pressing "Open menu" for "Open"; the sweep now matches the exact name and names each failing element with axe's reason.
 - Still open: a school's own colour keeps white letters (shell logo, login page). A light school colour would fail; the demo colours pass. To look at in Phase 10 or when a school saves its colour.
 - Proof: four new tests, red before and green after (`ui.test.tsx`: the region, the danger label; `shell.test.tsx`: logo and count; `results.test.tsx`: the score grid region), then the dark, phone and tablet sweeps.
+
+### CHANGE J: The e2e API writes emails to a folder instead of sending them (Chidimma: "ok", 2026-12-02)
+- Before: the sender always used Resend (`runner_for()` in `platform/email/trigger.py`), and did nothing without a Resend key. A browser test could not reach activation or reset links: only the email holds them (the database keeps a hash).
+- What changes: a setting `E2E_MAIL_DIR`; when set, the sender uses a new `FolderProvider` that writes each email as a JSON file (to, subject, text, html, reply-to) in that folder, git-ignored as `frontend/e2e/.mail/`. Settings refuse it unless `APP_ENV=local`. Only `app.cli.e2e` sets it. Links are still minted at send time; outbox, retries, daily cap and wording unchanged; emails never contain scores.
+- Proof: `test_e2e_switches.py` (one file per email, the folder is made, the runner chooses it, without it the Resend key is still needed) and `test_settings.py` (refused in staging and production, off by default). Red before, green after.
+
+### CHANGE K: The e2e API uses a fake payment gateway (Chidimma: "ok", 2026-12-02)
+- Before: `real_gateway()` in `src/billing/processing.py` was always Paystack, which needs the network and its hosted checkout page; Paystack's webhook cannot reach a laptop or CI.
+- What changes: a setting `E2E_FAKE_GATEWAY`; when on, `real_gateway()` returns one `FakeGateway` per process: "Pay" returns straight to our callback page with `reference` and `trxref`, and its check confirms only the amount and reference it was started with (unknown references are refused). The webhook secret is a random `sk_test_` value per e2e run, saved git-ignored for the test to sign with. The HMAC check, event de-duplication, server-side transaction check, receipt and notice run unchanged. Settings refuse it unless `APP_ENV=local`. Staging and production keep Paystack test mode; the real test card is a manual check before the demo (Phase 11).
+- Proof: `test_e2e_switches.py` (pay returns to the callback, the check confirms only what was started, an unknown payment is refused, one gateway per process, off unless switched on) and `test_settings.py`. Red before, green after.
+
+### CHANGE L: CI runs the 38-step demo flow (Chidimma: "ok", 2026-12-03, after choosing "Run it in CI")
+- Before: CI's End-to-end job ran only the page sweep. Locally, the Docker Postgres crashed during long flow runs (a database worker exited with code 2, four times in two days, at whatever step was running; Docker reported no memory kill), so local flow runs were not dependable.
+- What changes: a seventh job, "End-to-end demo flow (Playwright)", beside the sweep job, on Ubuntu with the same throwaway Postgres 17.11 service and CI-only values. It runs `bun run e2e:flow --project=desktop-light`, then `--project=phone-dark`, each on a fresh `schoolflow_flow_e2e`. 60-minute limit. On failure it uploads the report and traces for 7 days (`actions/upload-artifact` v7.0.2, published 2026-10-07, pinned to `cf430e0`, GitHub releases API checked 2026-12-03); a trace can show that run's random passwords, which die with the throwaway database. Not a required check until it runs reliably (D-184).
+- Unchanged: the five required checks, the sweep job, the staging deploy.
+- Proof: the job's first runs on PR for 9b.
