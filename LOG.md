@@ -17,6 +17,26 @@ Entry template:
 
 ---
 
+## 2026-12-02 to 2026-12-03 (Session 5, continued): Phase 9b begins, CHANGE J, K, L
+
+### What we did
+- Chidimma said `merge` (PR #74, CHANGE I) and updated staging (`4db8509`, CI green with the e2e job).
+- D-185 (Chidimma chose the three recommended options): the demo flow gets its own database `schoolflow_flow_e2e` with only the super admin; emails in e2e runs go to a folder (CHANGE J, `ok`); payments in e2e runs use a fake gateway (CHANGE K, `ok`); both refuse to start outside local.
+- `app.cli.e2e --flow`, `playwright.flow.config.ts`, `bun run e2e:flow`, `flow-support.ts` and `flow.e2e.ts` with steps 1 to 9.
+- CHANGE L (`ok`): CI runs the flow in its own job, not required.
+
+### Issues and fixes
+- Production build: typing before React takes over the page is wiped out. The set-password helper waits for "Save password" to turn on; the sign-in helper waits for the page's scripts and checks each box kept its text.
+- Test mistakes: labels must match exactly ("Session" also matched the "Sessions" tab); a pass mark of 40 typed over 40 is no change; a CSV-imported student gets a login with "Give login" on the Login tab; a repeated "Saved" message is not proof the next save finished (new `press()` helper waits until the button is no longer busy).
+- A race in CHANGE J: the test read an email file half-written. The sender now writes under another name and renames it (test-first).
+- The laptop slept mid-run (17.5 hours); after the sleep Docker was very slow (requests up to 100 s) until Chidimma restarted Docker Desktop.
+- The local Docker Postgres crashes during long runs: a worker exits with code 2 (2026-12-02 11:44 and 11:57 during backend tests, 2026-12-03 09:37 and 13:02 during the flow), with no memory kill and very slow disk writes. Not the app. Chidimma chose to run the flow in CI (CHANGE L). The diagnostic `log_lock_waits` and `log_min_duration_statement` were switched on briefly and reset.
+
+### Next step
+- Watch the flow job on the 9b PR; fix steps 1 to 9 at desktop-light and phone-dark in CI; then steps 10 to 18.
+
+---
+
 ## 2026-12-01 to 2026-12-02 (Session 5, continued): Phase 9c first items, CHANGE I
 
 ### What we did
