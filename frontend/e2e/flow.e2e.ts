@@ -563,6 +563,8 @@ test("step 9: the teacher activates; a student changes a temporary password", as
     .fill(flowPassword());
   await student.getByLabel("Confirm new password").fill(flowPassword());
   await student.getByRole("button", { name: "Save password" }).click();
+  await expect(student.getByText("Your password is changed.")).toBeVisible();
+  await student.getByRole("button", { name: "Continue" }).click();
   await student.waitForURL((url) => !url.pathname.includes("change-password"));
   await looksRight(student);
 });
